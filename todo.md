@@ -1,0 +1,4 @@
+- identical prompt substitution? Use same style of placeholder everywhere
+- Configuration for which agent to use for what.
+- 
+-

@@ -1,0 +1,26 @@
+format:
+  - ["go", "fmt", "./..."]
+
+check:
+  - ["go", "vet", "./..."]
+
+build:
+  - ["go", "build"]
+
+install:
+  1: ["operator", "build"]
+  2: ["go", "install", "."]
+
+tidy:
+  - ["go", "mod", "tidy"]
+
+# Optional, all default to 3 if omitted. Uncomment to override:
+
+# format/lint retry loops before "operator finalize" gives up
+# lint_cycles: 3
+
+# codex review retry loops before "operator review" gives up
+# review_cycles: 3
+
+# retries when classifying codex's review output fails
+# classify_attempts: 3

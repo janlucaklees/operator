@@ -1,0 +1,80 @@
+generate-api:
+  - [
+      "docker",
+      "compose",
+      "run",
+      "-q",
+      "--rm",
+      "frontend",
+      "bun",
+      "run",
+      "openapi-ts",
+    ]
+
+build:
+  1: ["operator", "generate-api"]
+  2:
+    [
+      "docker",
+      "compose",
+      "run",
+      "-q",
+      "--rm",
+      "frontend",
+      "bun",
+      "run",
+      "build",
+    ]
+
+format:
+  - [
+      "docker",
+      "compose",
+      "run",
+      "-q",
+      "--rm",
+      "frontend",
+      "bun",
+      "run",
+      "format",
+    ]
+
+check:
+  - [
+      "docker",
+      "compose",
+      "run",
+      "-q",
+      "--rm",
+      "frontend",
+      "bun",
+      "run",
+      "format:check",
+    ]
+  - ["docker", "compose", "run", "-q", "--rm", "frontend", "bun", "run", "lint"]
+  - [
+      "docker",
+      "compose",
+      "run",
+      "-q",
+      "--rm",
+      "frontend",
+      "bun",
+      "run",
+      "check",
+    ]
+  - ["operator", "build"]
+
+setup:
+  - ["docker", "compose", "run", "-q", "--rm", "frontend", "bun", "install"]
+
+# Optional, all default to 3 if omitted. Uncomment to override:
+
+# format/lint retry loops before "operator finalize" gives up
+# lint_cycles: 3
+
+# codex review retry loops before "operator review" gives up
+# review_cycles: 3
+
+# retries when classifying codex's review output fails
+# classify_attempts: 3
