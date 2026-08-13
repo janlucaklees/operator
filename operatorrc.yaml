@@ -14,6 +14,12 @@ install:
 tidy:
   - ["go", "mod", "tidy"]
 
+format-pi:
+  - ["bunx", "prettier", "--write", ".pi/**/*.json", ".agents/**/*.md", "README.md"]
+
+check-pi:
+  - ["bunx", "prettier", "--check", ".pi/**/*.json", ".agents/**/*.md", "README.md"]
+
 # Optional, all default to 3 if omitted. Uncomment to override:
 
 # format/lint retry loops before "operator finalize" gives up

@@ -2,6 +2,21 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Project Goal
+
+**operator** is a dev tool for:
+1. Managing project instances via git worktrees (create/open/remove isolated workspaces per task)
+2. Script/task orchestration — a `make`-target replacement driven by `operatorrc.yaml`
+3. Agent skill selection
+4. Eventually, a full harness on top of the above
+
+## Status: Go implementation (legacy) + TypeScript/Pi rewrite (current direction)
+
+This repo currently holds two things:
+
+- **The Go implementation** (root `.go` files, `internal/`) — the original, fully working implementation of the goal above. Everything documented in the rest of this file describes it. It's being treated as **legacy in language/implementation only** — nothing it does is being dropped or deprioritized, it's just not where new work goes. Until the rewrite reaches parity, this is the source of truth for how `operator` actually behaves.
+- **A Pi/TypeScript prototype** (`.pi/`, `.agents/skills/`, root `package.json`) — the new direction: [Pi](https://pi.dev) as the harness/runtime, Claude as the model, skills stored as version-controlled files in the repo. Currently a minimal MVP (one example skill, no orchestration/worktrees/workflows yet). See `README.md` for its structure, setup, and usage — not duplicated here. As it grows, it's expected to absorb the worktree management, orchestration, and skill-selection functionality the Go code provides today.
+
 ## Commands
 
 **Build and install:**
@@ -29,6 +44,8 @@ go mod tidy         # Tidy dependencies
 The project's own commands (defined in operatorrc.yaml) use these under the hood and can be executed via `operator <target>`. See the config section below.
 
 ## Architecture
+
+*(Go implementation — see Status above for how this relates to the Pi/TypeScript prototype.)*
 
 **operator** is a CLI that orchestrates automated workflows by running an LLM agent (Claude via the claude CLI) to plan, implement, review, and finalize work. The core concept is task decomposition: break work into discrete steps, run each through an agent with constraints, and surface errors to the user.
 
@@ -180,4 +197,4 @@ operator check
 - The Agent interface abstracts over different LLM clients. Currently only Claude is implemented; Codex placeholder exists in `internal/agent/codex/`.
 - Prompt content lives in `internal/cmd/*/prompts/` as markdown files.
 - The config loader searches cwd first, then git root, allowing flexible deployment (per-project or monorepo-wide config).
-- `harness.ts` at the repo root is a superseded Bun/TypeScript prototype of the plan → review → lint → commit → merge loop this Go tool now implements. It's not built or run as part of the project — don't treat it as a live entry point.
+- `harness.ts` at the repo root is a superseded Bun/TypeScript prototype of the plan → review → lint → commit → merge loop this Go tool now implements. It's not built or run as part of the project — don't treat it as a live entry point. It predates and is unrelated to the current Pi/TypeScript rewrite (`.pi/`, `.agents/skills/`) described in Status above — both happen to be TS-at-root, but only the latter is the active direction.
