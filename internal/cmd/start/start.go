@@ -26,7 +26,15 @@ func Run(name string, ag agent.Agent) {
 	if _, err := os.Stat(workspacePath); os.IsNotExist(err) {
 		fmt.Println("Creating worktree...")
 
-		cmd := exec.Command("git", "worktree", "add", workspacePath, "-b", "workspace/"+name)
+		branchName := "workspace/" + name
+		var args []string
+		if err := exec.Command("git", "rev-parse", "--verify", branchName).Run(); err != nil {
+			args = []string{"worktree", "add", workspacePath, "-b", branchName}
+		} else {
+			args = []string{"worktree", "add", workspacePath, branchName}
+		}
+
+		cmd := exec.Command("git", args...)
 		cmd.Dir = repoRoot
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr

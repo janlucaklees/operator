@@ -32,6 +32,17 @@ const (
 	winFailed
 )
 
+// Handle is an opaque reference to a registered window, used to declare execution dependencies.
+type Handle struct{ w *window }
+
+// WaitFor declares that this window must not start until all dep windows have finished.
+// If any dep fails, this window is marked failed without running its command.
+func (h Handle) WaitFor(deps ...Handle) {
+	for _, d := range deps {
+		h.w.waitFor = append(h.w.waitFor, d.w)
+	}
+}
+
 // window holds one command's captured output and display state. Incoming PTY
 // output is interpreted as a minimal line-oriented terminal, so lines hold
 // what a terminal would show, with SGR color sequences preserved.
@@ -46,6 +57,8 @@ type window struct {
 	raw      bytes.Buffer
 	status   int
 	exitCode int
+	done     chan struct{} // closed when this window finishes (success or failure)
+	waitFor  []*window    // windows that must finish before this one starts
 }
 
 // OutputFormat selects how WindowSet reports results after all commands finish.
@@ -350,8 +363,16 @@ func terminalWidth() int {
 }
 
 // Add registers a command with a display prefix and label. Must be called before Run.
-func (ws *WindowSet) Add(prefix, label string, cmd *exec.Cmd) {
-	ws.windows = append(ws.windows, &window{prefix: prefix, label: label, cmd: cmd})
+// Returns a Handle that can be passed to Handle.WaitFor to declare execution dependencies.
+func (ws *WindowSet) Add(prefix, label string, cmd *exec.Cmd) Handle {
+	w := &window{
+		prefix: prefix,
+		label:  label,
+		cmd:    cmd,
+		done:   make(chan struct{}),
+	}
+	ws.windows = append(ws.windows, w)
+	return Handle{w: w}
 }
 
 func failedWindows(windows []*window) []*window {
@@ -384,33 +405,42 @@ func (ws *WindowSet) RunSequential() error {
 		}
 	}
 
-	var failed bool
-	for _, w := range ws.windows {
+	var failedAt int = -1
+	for i, w := range ws.windows {
 		ws.runOne(w) //nolint:errcheck
 		if w.status == winFailed {
-			failed = true
+			failedAt = i
 			break
+		}
+	}
+	// Close done channels for any windows that were skipped due to early exit,
+	// so callers waiting on them don't deadlock.
+	if failedAt >= 0 {
+		for _, w := range ws.windows[failedAt+1:] {
+			ws.update(func() {
+				w.status = winFailed
+				w.exitCode = -1
+			})
+			close(w.done)
 		}
 	}
 
 	if ws.strategy != nil {
 		ws.strategy.write(ws.out, failedWindows(ws.windows))
 	}
-	if failed {
+	if failedAt >= 0 {
 		return fmt.Errorf("one or more commands failed")
 	}
 	return nil
 }
 
-// Run starts all registered commands in parallel and blocks until all finish.
-// Returns an error if any command exited with a non-zero status.
+// Run starts all registered commands, respecting any WaitFor dependencies, and blocks
+// until all finish. Commands with no unsatisfied deps start immediately in parallel;
+// others start as soon as their deps complete. Returns an error if any command fails.
 func (ws *WindowSet) Run() error {
 	stopAnim := ws.startAnimTicker()
 	defer stopAnim()
 
-	for _, w := range ws.windows {
-		w.status = winRunning
-	}
 	if !ws.suppressLiveOutput() {
 		if isTTY {
 			ws.mu.Lock()
@@ -447,8 +477,22 @@ func (ws *WindowSet) Run() error {
 
 // runOne executes one window's command in a PTY, feeding its output into the
 // window and redrawing on every chunk. On a non-TTY stdout the output is
-// streamed through instead.
+// streamed through instead. It waits for any declared WaitFor dependencies
+// before starting, and closes w.done when it finishes (success or failure).
 func (ws *WindowSet) runOne(w *window) error {
+	// Wait for dependencies; propagate failure if any dep failed.
+	for _, dep := range w.waitFor {
+		<-dep.done
+		if dep.status == winFailed {
+			ws.update(func() {
+				w.status = winFailed
+				w.exitCode = -1
+			})
+			close(w.done)
+			return fmt.Errorf("dependency failed")
+		}
+	}
+
 	ws.update(func() { w.status = winRunning })
 
 	// Size the PTY to fit inside the window's indentation, so the child
@@ -458,7 +502,11 @@ func (ws *WindowSet) runOne(w *window) error {
 		Cols: uint16(max(ws.width()-2, 20)),
 	})
 	if err != nil {
-		ws.update(func() { w.status = winFailed })
+		ws.update(func() {
+			w.status = winFailed
+			w.exitCode = -1
+		})
+		close(w.done)
 		return err
 	}
 	defer ptmx.Close()
@@ -489,6 +537,7 @@ func (ws *WindowSet) runOne(w *window) error {
 			w.status = winDone
 		}
 	})
+	close(w.done)
 	return err
 }
 

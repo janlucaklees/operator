@@ -13,6 +13,7 @@ import (
 	"operator/internal/cmd/generate"
 	"operator/internal/cmd/plan"
 	"operator/internal/cmd/review"
+	"operator/internal/cmd/remove"
 	"operator/internal/cmd/run"
 	"operator/internal/cmd/start"
 	"operator/internal/cmd/test"
@@ -22,7 +23,7 @@ import (
 	"operator/internal/ui"
 )
 
-const usage = "Usage: operator init|start <name>|finalize|review|plan [prompt]|work <project-folder-name> [--interactive]"
+const usage = "Usage: operator init|start <name>|remove <name>|finalize|review|plan [prompt]|work <project-folder-name> [--interactive]"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -43,6 +44,13 @@ func main() {
 			os.Exit(1)
 		}
 		start.Run(os.Args[2], ag)
+
+	case "remove":
+		if len(os.Args) < 3 {
+			fmt.Fprintln(os.Stderr, "Usage: operator remove <name>")
+			os.Exit(1)
+		}
+		remove.Run(os.Args[2])
 
 	case "finalize":
 		finalize.Run(loadConfig(ag), ag)

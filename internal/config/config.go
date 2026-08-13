@@ -30,12 +30,13 @@ type Target struct {
 }
 
 type Config struct {
-	Format           [][]string        `yaml:"format"`
-	Check            [][]string        `yaml:"check"`
-	LintCycles       int               `yaml:"lint_cycles"`
-	ReviewCycles     int               `yaml:"review_cycles"`
-	ClassifyAttempts int               `yaml:"classify_attempts"`
-	Commands         map[string]Target `yaml:"-"`
+	Path             string
+	Format           [][]string
+	Check            [][]string
+	LintCycles       int
+	ReviewCycles     int
+	ClassifyAttempts int
+	Commands         map[string]Target
 }
 
 func Load() (*Config, error) {
@@ -48,6 +49,21 @@ func Load() (*Config, error) {
 	return nil, ErrNotFound
 }
 
+// LoadDir loads a config from an explicit directory (does not search cwd or git root).
+func LoadDir(dir string) (*Config, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range configFileNames {
+		p := filepath.Join(abs, name)
+		if _, err := os.Stat(p); err == nil {
+			return readConfig(p)
+		}
+	}
+	return nil, fmt.Errorf("%w in %s", ErrNotFound, abs)
+}
+
 func parseCommandList(v interface{}) (Target, bool) {
 	outer, ok := v.([]interface{})
 	if !ok {
@@ -55,6 +71,10 @@ func parseCommandList(v interface{}) (Target, bool) {
 	}
 	var cmds [][]string
 	for _, item := range outer {
+		if str, ok := item.(string); ok {
+			cmds = append(cmds, []string{str})
+			continue
+		}
 		inner, ok := item.([]interface{})
 		if !ok {
 			return Target{}, false
@@ -100,7 +120,12 @@ func parseCommandMap(v interface{}) (Target, bool) {
 
 	var cmds [][]string
 	for _, k := range keys {
-		inner, ok := m[strconv.Itoa(k)].([]interface{})
+		val := m[strconv.Itoa(k)]
+		if str, ok := val.(string); ok {
+			cmds = append(cmds, []string{str})
+			continue
+		}
+		inner, ok := val.([]interface{})
 		if !ok {
 			return Target{}, false
 		}
@@ -142,20 +167,32 @@ func findConfigInGitRoot() string {
 }
 
 func readConfig(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(abs)
 	if err != nil {
 		return nil, err
 	}
 
-	var cfg Config
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		return nil, fmt.Errorf("parsing %s: %w", path, err)
-	}
-
 	var raw map[string]interface{}
 	if err := yaml.Unmarshal(data, &raw); err != nil {
-		return nil, fmt.Errorf("parsing %s: %w", path, err)
+		return nil, fmt.Errorf("parsing %s: %w", abs, err)
 	}
+
+	cfg := Config{Path: abs}
+
+	if v, ok := raw["lint_cycles"].(int); ok {
+		cfg.LintCycles = v
+	}
+	if v, ok := raw["review_cycles"].(int); ok {
+		cfg.ReviewCycles = v
+	}
+	if v, ok := raw["classify_attempts"].(int); ok {
+		cfg.ClassifyAttempts = v
+	}
+
 	cfg.Commands = make(map[string]Target)
 	for k, v := range raw {
 		if t, ok := parseCommandMap(v); ok {
@@ -164,18 +201,24 @@ func readConfig(path string) (*Config, error) {
 			cfg.Commands[k] = t
 		}
 	}
+	if t, ok := cfg.Commands["format"]; ok {
+		cfg.Format = t.Cmds
+	}
+	if t, ok := cfg.Commands["check"]; ok {
+		cfg.Check = t.Cmds
+	}
 
 	if len(cfg.Format) == 0 || len(cfg.Check) == 0 {
-		return nil, fmt.Errorf("%s must set both \"format\" and \"check\" commands", path)
+		return nil, fmt.Errorf("%s must set both \"format\" and \"check\" commands", abs)
 	}
 	for _, cmd := range cfg.Format {
 		if len(cmd) == 0 {
-			return nil, fmt.Errorf("%s has an empty command in \"format\"", path)
+			return nil, fmt.Errorf("%s has an empty command in \"format\"", abs)
 		}
 	}
 	for _, cmd := range cfg.Check {
 		if len(cmd) == 0 {
-			return nil, fmt.Errorf("%s has an empty command in \"check\"", path)
+			return nil, fmt.Errorf("%s has an empty command in \"check\"", abs)
 		}
 	}
 
