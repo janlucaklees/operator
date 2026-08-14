@@ -8,14 +8,12 @@
   },
   "files": ["src", "plugin", "README.md"],
   "scripts": {
-    "prepare": "husky",
     "operator": "bun run src/cli.ts",
     "build": "bun run src/cli/generate-plugin-embeds.ts && bun build ./src/cli.ts --compile --outfile dist/operator"
   },
   "devDependencies": {
     "@types/bun": "^1",
     "bun-pty": "^0.4.10",
-    "husky": "^9",
     "prettier": "^3",
     "typescript": "^5"
   }

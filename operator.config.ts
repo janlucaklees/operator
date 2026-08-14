@@ -1,7 +1,8 @@
 /**
  * New TypeScript target config — parallel to (not yet replacing) operatorrc.yaml,
- * which the Go binary still reads and which .husky/pre-commit still invokes via
- * `operator check-plugin`. Both configs stay in sync until a deliberate cutover.
+ * which the Go binary still reads. Both configs stay in sync until a deliberate
+ * cutover. Commit-message format is enforced by lefthook's commit-msg hook
+ * (lefthook.yml), not by a pre-commit target here.
  */
 
 import { makeHelpers } from "./src/config";

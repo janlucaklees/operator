@@ -78,6 +78,17 @@ bun link      # or: npm install -g .
 authenticated (Claude subscription or API key, same as any normal Claude
 Code usage) — see Claude Code's own setup docs for that.
 
+## Commit hooks
+
+Commit messages are checked against Conventional Commits (required by
+Release Please) via a [lefthook](https://github.com/evilmartians/lefthook)
+`commit-msg` hook. Install the `lefthook` binary for your platform, then
+run once per clone:
+
+```bash
+lefthook install
+```
+
 ## Other commands
 
 Target-running and workspace management are unaffected and stay behind
