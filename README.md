@@ -18,6 +18,7 @@ purposes of this prototype.
 .pi/settings.json        # project-local Pi config: pins Anthropic/Claude as the default model
 .agents/skills/           # version-controlled skills, one directory per skill
   pi-check/SKILL.md       # example skill used to verify discovery works
+  setup-release-please/   # sets up Release Please + a lefthook commit-msg gate in a target repo
 ```
 
 Skills use the [Agent Skills standard](https://pi.dev/docs/latest/skills)
