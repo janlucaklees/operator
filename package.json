@@ -10,7 +10,7 @@
   "scripts": {
     "prepare": "husky",
     "operator": "bun run src/cli.ts",
-    "build": "bun build ./src/cli.ts --compile --outfile dist/operator"
+    "build": "bun run src/cli/generate-plugin-embeds.ts && bun build ./src/cli.ts --compile --outfile dist/operator"
   },
   "devDependencies": {
     "@types/bun": "^1",

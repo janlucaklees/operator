@@ -1,36 +1,39 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
-import { isAbsolute } from "node:path";
-import { pathToFileURL } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { resolvePluginDir, PluginNotFoundError } from "./plugin";
 
 describe("resolvePluginDir", () => {
-  test("resolves to an absolute path", () => {
+  test("resolves to an absolute path, version-scoped for dev/test runs", () => {
     const dir = resolvePluginDir();
     expect(isAbsolute(dir)).toBe(true);
+    expect(dir.endsWith("operator-plugin-dev")).toBe(true);
   });
 
-  test("resolved directory exists and points at the repo's plugin/", () => {
+  test("extracted tree contains the plugin manifest and matches real content", () => {
     const dir = resolvePluginDir();
-    expect(existsSync(dir)).toBe(true);
-    expect(dir.endsWith("/plugin")).toBe(true);
+    const manifestPath = join(dir, ".claude-plugin", "plugin.json");
+    expect(existsSync(manifestPath)).toBe(true);
+
+    const extracted = readFileSync(manifestPath, "utf8");
+    const source = readFileSync(
+      join(import.meta.dir, "..", "..", "plugin", ".claude-plugin", "plugin.json"),
+      "utf8",
+    );
+    expect(extracted).toBe(source);
   });
 
-  test("resolution is relative to the module location, not cwd", () => {
-    // Simulate this module living somewhere else entirely (e.g. an installed
-    // package) by pointing at a fabricated src/cli/plugin.ts path next to a
-    // real plugin/ directory — here, this repo's own layout.
-    const fakeModuleUrl = pathToFileURL(
-      `${process.cwd()}/src/cli/plugin.ts`,
-    ).href;
-    const dir = resolvePluginDir(fakeModuleUrl);
-    expect(dir).toBe(`${process.cwd()}/plugin`);
+  test("re-extracts to the same path on every call (stable, not per-invocation)", () => {
+    const first = resolvePluginDir();
+    const second = resolvePluginDir();
+    expect(second).toBe(first);
   });
+});
 
-  test("throws PluginNotFoundError when the plugin directory doesn't exist", () => {
-    const missingUrl = pathToFileURL(
-      "/nonexistent/path/src/cli/plugin.ts",
-    ).href;
-    expect(() => resolvePluginDir(missingUrl)).toThrow(PluginNotFoundError);
+describe("PluginNotFoundError", () => {
+  test("is a distinguishable Error subclass", () => {
+    const err = new PluginNotFoundError("test");
+    expect(err).toBeInstanceOf(Error);
+    expect(err).toBeInstanceOf(PluginNotFoundError);
   });
 });

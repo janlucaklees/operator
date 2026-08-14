@@ -43,9 +43,21 @@ const check = cmd(
 // already taken by the Go equivalents in this same config. Installs as
 // "operator-ts" (not "operator") so it can be tested side by side with the
 // Go binary on PATH without shadowing it.
-const build = cmd(["bun", "build", "./src/cli.ts", "--compile", "--outfile", "dist/operator"], {
-  label: "build-ts",
+//
+// Regenerates plugin.generated.ts before compiling — Bun's --compile has no
+// working directory-embedding flag, so the compiled binary only gets
+// plugin/'s files if they were freshly (re-)embedded via generate-plugin-embeds.ts
+// first. See src/cli/plugin.ts for how the compiled binary reads them back.
+const generateEmbeds = cmd(["bun", "run", "src/cli/generate-plugin-embeds.ts"], {
+  label: "generate-plugin-embeds",
 });
+const build = sequential(
+  [
+    generateEmbeds,
+    cmd(["bun", "build", "./src/cli.ts", "--compile", "--outfile", "dist/operator"]),
+  ],
+  { label: "build-ts" },
+);
 const install = sequential(
   [build, cmd(["mv", "dist/operator", `${process.env.HOME}/.cache/.bun/bin/operator-ts`])],
   { label: "install-ts" },
