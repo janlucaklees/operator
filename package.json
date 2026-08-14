@@ -1,11 +1,17 @@
 {
   "name": "operator",
   "private": true,
+  "type": "module",
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "operator": "bun run src/cli.ts",
+    "build": "bun build ./src/cli.ts --compile --outfile dist/operator"
   },
   "devDependencies": {
+    "@types/bun": "^1",
+    "bun-pty": "^0.4.10",
     "husky": "^9",
-    "prettier": "^3"
+    "prettier": "^3",
+    "typescript": "^5"
   }
 }
