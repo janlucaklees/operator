@@ -1,0 +1,5 @@
+{
+  "name": "operator",
+  "description": "Operator's bundled Claude Code plugin: version-controlled skills shipped with the Operator CLI.",
+  "version": "0.1.0"
+}

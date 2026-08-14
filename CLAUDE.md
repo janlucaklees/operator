@@ -10,12 +10,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 3. Agent skill selection
 4. Eventually, a full harness on top of the above
 
-## Status: Go implementation (legacy) + TypeScript/Pi rewrite (current direction)
+## Status: Go implementation (legacy) + TypeScript Claude Code launcher (current direction)
 
 This repo currently holds two things:
 
 - **The Go implementation** (root `.go` files, `internal/`) — the original, fully working implementation of the goal above. Everything documented in the rest of this file describes it. It's being treated as **legacy in language/implementation only** — nothing it does is being dropped or deprioritized, it's just not where new work goes. Until the rewrite reaches parity, this is the source of truth for how `operator` actually behaves.
-- **A Pi/TypeScript prototype** (`.pi/`, `.agents/skills/`, root `package.json`) — the new direction: [Pi](https://pi.dev) as the harness/runtime, Claude as the model, skills stored as version-controlled files in the repo. Currently a minimal MVP (one example skill, no orchestration/worktrees/workflows yet). See `README.md` for its structure, setup, and usage — not duplicated here. As it grows, it's expected to absorb the worktree management, orchestration, and skill-selection functionality the Go code provides today.
+- **A TypeScript CLI** (`src/`, `plugin/`, root `package.json`) — the new direction: `operator` is a thin launcher for the real Claude Code CLI (`claude --plugin-dir <bundled plugin>`), not a separate runtime. Operator's skills live in `plugin/skills/` as version-controlled files shipped with the package, loaded via Claude Code's `--plugin-dir`. No API keys, no Agent SDK, no custom chat UI — usage stays on the user's Claude subscription. See `README.md` for structure, setup, and usage — not duplicated here. As it grows, it's expected to absorb the worktree management, orchestration, and skill-selection functionality the Go code provides today.
 
 ## Commands
 
@@ -45,7 +45,7 @@ The project's own commands (defined in operatorrc.yaml) use these under the hood
 
 ## Architecture
 
-*(Go implementation — see Status above for how this relates to the Pi/TypeScript prototype.)*
+*(Go implementation — see Status above for how this relates to the TypeScript Claude Code launcher.)*
 
 **operator** is a CLI that orchestrates automated workflows by running an LLM agent (Claude via the claude CLI) to plan, implement, review, and finalize work. The core concept is task decomposition: break work into discrete steps, run each through an agent with constraints, and surface errors to the user.
 
@@ -197,4 +197,4 @@ operator check
 - The Agent interface abstracts over different LLM clients. Currently only Claude is implemented; Codex placeholder exists in `internal/agent/codex/`.
 - Prompt content lives in `internal/cmd/*/prompts/` as markdown files.
 - The config loader searches cwd first, then git root, allowing flexible deployment (per-project or monorepo-wide config).
-- `harness.ts` at the repo root is a superseded Bun/TypeScript prototype of the plan → review → lint → commit → merge loop this Go tool now implements. It's not built or run as part of the project — don't treat it as a live entry point. It predates and is unrelated to the current Pi/TypeScript rewrite (`.pi/`, `.agents/skills/`) described in Status above — both happen to be TS-at-root, but only the latter is the active direction.
+- `harness.ts` at the repo root is a superseded Bun/TypeScript prototype of the plan → review → lint → commit → merge loop this Go tool now implements. It's not built or run as part of the project — don't treat it as a live entry point. It predates and is unrelated to the current TypeScript Claude Code launcher (`src/`, `plugin/`) described in Status above — both happen to be TS-at-root, but only the latter is the active direction.

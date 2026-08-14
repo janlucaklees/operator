@@ -7,15 +7,17 @@ import {
   workspaceListCommand,
 } from "./cli/commands/workspace";
 import { ConfigNotFoundError } from "./config";
+import { resolvePluginDir } from "./cli/plugin";
+import { runClaude } from "./cli/claude";
 
 async function main(): Promise<number> {
   const argv = process.argv.slice(2);
-  if (argv.length === 0) {
-    printUsage();
-    return 1;
-  }
-
   const [command, ...rest] = argv;
+
+  if (command === "help") {
+    printUsage();
+    return 0;
+  }
 
   if (command === "workspace") {
     const [sub, ...subRest] = rest;
@@ -61,16 +63,16 @@ async function main(): Promise<number> {
     return runCommand(target, args);
   }
 
-  // Bare `operator <target>` dispatches to run, matching today's ergonomics.
-  const args = parseArgs(rest);
-  return runCommand(command!, args);
+  // Anything else — including no args at all — launches Claude Code with
+  // Operator's bundled plugin loaded, forwarding argv unchanged.
+  return runClaude(resolvePluginDir(), argv);
 }
 
 function printUsage(): void {
-  console.log(`operator — process automation + workspace management
+  console.log(`operator — Claude Code launcher with Operator's bundled plugin
 
 Usage:
-  operator <target> [-j|--json] [-x|--xml] [--full]
+  operator [...args]          launch claude --plugin-dir <operator plugin> [...args]
   operator run <target> [-j|--json] [-x|--xml] [--full]
   operator workspace create <name>
   operator workspace remove <name> [--force] [--delete-branch]

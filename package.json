@@ -1,7 +1,12 @@
 {
   "name": "operator",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "operator": "./src/cli.ts"
+  },
+  "files": ["src", "plugin", "README.md"],
   "scripts": {
     "prepare": "husky",
     "operator": "bun run src/cli.ts",

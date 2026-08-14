@@ -2,13 +2,13 @@
  * `operator workspace create <name>` — create-or-reuse a worktree/branch, then
  * spawn the editor/terminal/agent for it. Spawn commands are configurable via
  * `operator.config.ts`'s optional `workspace` section (defaulting to zeditor +
- * footclient + `pi`), replacing the Go implementation's hardcoded
- * zeditor/footclient/`claude --continue`.
+ * footclient + `claude --plugin-dir <operator plugin>`).
  */
 
 import { resolveWorkspace, type WorkspaceLocation } from "./paths";
 import * as git from "./git";
 import type { WorkspaceSpawnConfig } from "../config/schema";
+import { resolvePluginDir } from "../cli/plugin";
 
 export interface CreateOptions {
   repoRoot: string;
@@ -61,7 +61,7 @@ function defaultEditor(ctx: { path: string }): string[] {
 }
 
 function defaultAgent(_ctx: { path: string }): string[] {
-  return ["pi"];
+  return ["claude", "--plugin-dir", resolvePluginDir()];
 }
 
 function defaultTerminal(ctx: { path: string; agentCmd: string[] }): string[] {

@@ -41,7 +41,7 @@ export type TerminalSpawnBuilder = (ctx: {
 export interface WorkspaceSpawnConfig {
   /** Defaults to `["zeditor", "-n", path]`. */
   editor?: SpawnBuilder;
-  /** Defaults to `["pi"]`, run with cwd set to the workspace path. */
+  /** Defaults to `["claude", "--plugin-dir", <operator plugin path>]`, run with cwd set to the workspace path. */
   agent?: SpawnBuilder;
   /** Defaults to `["footclient", "--no-wait", "--working-directory", path, ...agentCmd]`. */
   terminal?: TerminalSpawnBuilder;

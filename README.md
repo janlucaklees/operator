@@ -1,83 +1,113 @@
-# Pi harness prototype
+# Operator
 
-The smallest working prototype of an AI development harness: [Pi](https://pi.dev)
-as the runtime, Claude as the model, and this repository's skills as
-version-controlled files the interactive session picks up automatically.
-
-No orchestration, subagents, planning system, or custom UI — just Pi
-configured to run in this project with one example skill so you can verify
-discovery end to end.
+`operator` is a thin launcher for [Claude Code](https://claude.com/claude-code)
+that loads a bundled, version-controlled plugin — so any project directory
+gets Operator's skills without copying anything into `~/.claude`, the
+project itself, or any other unmanaged config location.
 
 This lives alongside the (unrelated, untouched) Go `operator` CLI in this
 same repo root. Ignore `internal/`, `main.go`, `go.mod`, etc. for the
-purposes of this prototype.
+purposes of this TypeScript CLI.
+
+## What it does
+
+```bash
+operator [...args]
+```
+
+resolves the absolute path to Operator's bundled plugin (`plugin/`, shipped
+inside this package) and runs:
+
+```bash
+claude --plugin-dir <absolute-path-to-plugin> [...args]
+```
+
+- stdin/stdout/stderr are inherited, so Claude runs as a normal interactive
+  session — no extra UI, no agent loop of Operator's own.
+- the current working directory is untouched, so Claude operates on
+  whatever project you ran `operator` from.
+- Claude's exit code is passed through.
+- all arguments you give `operator` are forwarded to `claude` unchanged, e.g.:
+
+  ```bash
+  operator                # plain interactive session
+  operator --model opus   # forwarded to claude
+  operator --continue     # forwarded to claude
+  ```
+
+This is not the Claude Agent SDK and does not talk to the Anthropic API
+directly — it shells out to the real `claude` CLI, so usage stays on your
+existing Claude subscription.
 
 ## Structure
 
-```
-.pi/settings.json        # project-local Pi config: pins Anthropic/Claude as the default model
-.agents/skills/           # version-controlled skills, one directory per skill
-  pi-check/SKILL.md       # example skill used to verify discovery works
-  setup-release-please/   # sets up Release Please + a lefthook commit-msg gate in a target repo
-```
+    plugin/
+      .claude-plugin/plugin.json   # plugin manifest
+      skills/                      # version-controlled skills, one directory per skill
+        commit/                    # stage + commit the current thread's work
+        setup-release-please/      # set up Release Please + a lefthook commit-msg gate
+        operator-check/            # example skill used to verify plugin discovery
 
-Skills use the [Agent Skills standard](https://pi.dev/docs/latest/skills)
-(`SKILL.md` with `name`/`description` frontmatter), so they aren't coupled
-to Pi specifically — the same directories are also a valid skills source for
-Claude Code.
+Skills use the [Agent Skills](https://docs.claude.com/en/docs/claude-code/skills)
+format (`SKILL.md` with `name`/`description` frontmatter, optional
+`references/`, `assets/`).
+
+## Plugin resolution
+
+`operator`'s plugin directory is resolved relative to its own installed
+module location (`import.meta.url`), never `process.cwd()` or a hardcoded
+path. This makes it work the same way whether `operator` is:
+
+- run directly from this repo during development
+- installed globally
+- installed via npm/pnpm
+- symlinked by a package manager (module loaders resolve symlinks before
+  setting `import.meta.url`, so the resolved path always points at the real
+  installed location)
+
+See `src/cli/plugin.ts` (`resolvePluginDir`) and `src/cli/claude.ts`.
 
 ## Installation
 
-Pi is not vendored into this repo; install it globally once:
-
 ```bash
-npm install -g --ignore-scripts @earendil-works/pi-coding-agent
-# or: bun add -g --ignore-scripts @earendil-works/pi-coding-agent
-# or: curl -fsSL https://pi.dev/install.sh | sh
+bun install
+bun link      # or: npm install -g .
 ```
 
-## Authentication
+`operator` requires the `claude` CLI to already be installed and
+authenticated (Claude subscription or API key, same as any normal Claude
+Code usage) — see Claude Code's own setup docs for that.
 
-Either set an API key before starting pi:
+## Other commands
 
-```bash
-export ANTHROPIC_API_KEY=sk-ant-...
-```
-
-or authenticate interactively on first run with `/login` (Claude Pro/Max
-subscription or API key).
-
-## Starting the harness
+Target-running and workspace management are unaffected and stay behind
+explicit subcommands (they do **not** run through the bare `operator`
+invocation, which is reserved for launching Claude):
 
 ```bash
-cd operator      # this repo
-pi
+operator run <target> [-j|--json] [-x|--xml] [--full]
+operator workspace create <name>
+operator workspace remove <name> [--force] [--delete-branch]
+operator workspace list [--json]
 ```
 
-`.pi/settings.json` pins the provider/model (`anthropic` /
-`claude-sonnet-5`) so you land in a Claude session without picking a model
-manually — override anytime with `/model`.
-
-On first run, Pi will ask to **trust this project** because of
-`.pi/settings.json` and `.agents/skills/`. Accept it (or pass `--approve`)
-so the project-local config and skills actually load.
+`operator workspace create` opens a new git worktree and spawns an editor +
+terminal running `claude --plugin-dir <operator plugin>` in it by default,
+configurable via `operator.config.ts`'s `workspace` section.
 
 ## Adding new skills
 
-Create `.agents/skills/<your-skill-name>/SKILL.md` with `name` and
-`description` frontmatter plus instructions in the body. Pi discovers it on
-next start; no registration step needed. See the existing `pi-check` skill
-as a template, and [Pi's skills docs](https://pi.dev/docs/latest/skills)
-for the full spec (optional `scripts/`, `references/`, `assets/`,
-`allowed-tools`, etc.).
+Create `plugin/skills/<your-skill-name>/SKILL.md` with `name` and
+`description` frontmatter plus instructions in the body. Claude Code
+discovers it on next `operator` invocation — no registration step needed.
+See the existing skills as templates.
 
-## Verifying the example skill
+## Verifying the bundled plugin loads
 
-Start `pi` in this directory and ask it to run the `pi-check` skill (or
-invoke it directly with `/skill:pi-check`). It should respond with exactly:
+Run `operator` in any directory and ask it to run the `operator-check`
+skill (or invoke it directly, e.g. `/operator-check` if your Claude Code
+version supports skill slash-invocation). It should respond with exactly:
 
-```
-pi-check: ok (loaded from .agents/skills/pi-check/SKILL.md)
-```
+    operator-check: ok (loaded from plugin/skills/operator-check/SKILL.md)
 
-If you see that, project-local skill discovery is working.
+If you see that, the bundled plugin is being discovered correctly.
