@@ -70,7 +70,7 @@ func Run(cfg *config.Config, ag agent.Agent) {
 
 	ui.Step("Committing with %s...", ag.Name())
 	ui.Run(ag.Cmd(agent.Opts{ //nolint:errcheck
-		AllowedTools:  "Read,Bash(git diff:*),Bash(git commit:*),Bash(git status:*)",
+		AllowedTools:  "Read,Skill(sop:commit),Bash(git diff:*),Bash(git commit:*),Bash(git status:*)",
 		InitialPrompt: commitPrompt,
 	}))
 

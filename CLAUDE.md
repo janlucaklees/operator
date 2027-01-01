@@ -133,6 +133,8 @@ Key test utilities:
 
 Run `go test ./...` to run all tests. No special test infrastructure is needed; the project uses stdlib `testing` only.
 
+- Go code: there is no `make test` target on purpose. New dependencies need JLK's OK; the charmbracelet packages already in `go.sum` may be used directly.
+
 ## Configuration
 
 ### operatorrc.yaml
